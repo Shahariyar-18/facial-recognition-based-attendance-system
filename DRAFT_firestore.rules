@@ -1,0 +1,213 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'shreyashchandar@gmail.com'
+      );
+    }
+
+    function isOwner(ownerId) {
+      return isVerified() && request.auth.uid == ownerId;
+    }
+
+    function isValidDepartment(dept) {
+      return dept in ['Engineering', 'Product', 'Operations', 'Design', 'People & HR', 'Finance'];
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll([
+        'ownerId', 'employeeCode', 'fullName', 'email', 'department',
+        'jobTitle', 'shiftStart', 'shiftEnd', 'avatarUrl', 'faceDescriptor',
+        'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'employeeCode', 'fullName', 'email', 'department',
+        'jobTitle', 'shiftStart', 'shiftEnd', 'avatarUrl', 'faceDescriptor',
+        'status', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.employeeCode is string && data.employeeCode.size() >= 2 && data.employeeCode.size() <= 32 && data.employeeCode.matches('^[A-Z0-9\\-]+$') &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+      data.department is string && data.department.size() <= 40 && isValidDepartment(data.department) &&
+      data.jobTitle is string && data.jobTitle.size() >= 2 && data.jobTitle.size() <= 80 &&
+      data.shiftStart is string && data.shiftStart.size() == 5 && data.shiftStart.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+      data.shiftEnd is string && data.shiftEnd.size() == 5 && data.shiftEnd.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+      data.avatarUrl is string && data.avatarUrl.size() <= 24000 &&
+      data.faceDescriptor is list && data.faceDescriptor.size() == 128 && data.faceDescriptor[0] is number &&
+      data.status is string && data.status.size() <= 16 && data.status in ['active', 'inactive'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAttendanceLog(data) {
+      return data.keys().hasAll([
+        'ownerId', 'employeeId', 'employeeCode', 'employeeName', 'department',
+        'dateKey', 'monthKey', 'checkInTime', 'checkOutTime', 'workMinutes',
+        'status', 'verificationMethod', 'confidenceScore', 'notes',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'employeeId', 'employeeCode', 'employeeName', 'department',
+        'dateKey', 'monthKey', 'checkInTime', 'checkOutTime', 'workMinutes',
+        'status', 'verificationMethod', 'confidenceScore', 'notes',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      isValidId(data.employeeId) &&
+      data.employeeCode is string && data.employeeCode.size() >= 2 && data.employeeCode.size() <= 32 && data.employeeCode.matches('^[A-Z0-9\\-]+$') &&
+      data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 80 &&
+      data.department is string && data.department.size() <= 40 && isValidDepartment(data.department) &&
+      data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^\\d{4}-\\d{2}$') &&
+      data.checkInTime is string && data.checkInTime.size() <= 8 && data.checkInTime.matches('^(([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?)?$') &&
+      data.checkOutTime is string && data.checkOutTime.size() <= 8 && data.checkOutTime.matches('^(([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?)?$') &&
+      data.workMinutes is number && data.workMinutes >= 0 && data.workMinutes <= 1440 &&
+      data.status is string && data.status.size() <= 20 && data.status in ['on_time', 'late', 'half_day', 'absent', 'checked_out'] &&
+      data.verificationMethod is string && data.verificationMethod.size() <= 20 && data.verificationMethod in ['webcam_face', 'photo_face', 'manual_admin'] &&
+      data.confidenceScore is number && data.confidenceScore >= 0 && data.confidenceScore <= 100 &&
+      data.notes is string && data.notes.size() <= 200 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceMeta(data) {
+      return data.keys().hasAll([
+        'ownerId', 'companyName', 'standardShiftStart', 'standardShiftEnd',
+        'lateGraceMinutes', 'confidenceThreshold', 'demoSeeded',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'companyName', 'standardShiftStart', 'standardShiftEnd',
+        'lateGraceMinutes', 'confidenceThreshold', 'demoSeeded',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 80 &&
+      data.standardShiftStart is string && data.standardShiftStart.size() == 5 && data.standardShiftStart.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+      data.standardShiftEnd is string && data.standardShiftEnd.size() == 5 && data.standardShiftEnd.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+      data.lateGraceMinutes is number && data.lateGraceMinutes >= 0 && data.lateGraceMinutes <= 120 &&
+      data.confidenceThreshold is number && data.confidenceThreshold >= 40 && data.confidenceThreshold <= 99 &&
+      data.demoSeeded is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // 3. Collections
+    match /employees/{employeeId} {
+      allow get: if isValidId(employeeId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(employeeId) &&
+        isValidEmployee(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(employeeId) &&
+        isValidEmployee(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isOwner(existing().ownerId) || isAdmin()) && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'department', 'jobTitle', 'shiftStart', 'shiftEnd', 'avatarUrl', 'faceDescriptor', 'status', 'updatedAt'])
+        );
+
+      allow delete: if isValidId(employeeId) && isVerified() && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /attendance_logs/{logId} {
+      allow get: if isValidId(logId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(logId) &&
+        isValidAttendanceLog(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/employees/$(incoming().employeeId)) &&
+        get(/databases/$(database)/documents/employees/$(incoming().employeeId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerified() &&
+        isValidId(logId) &&
+        isValidAttendanceLog(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().dateKey == existing().dateKey &&
+        incoming().monthKey == existing().monthKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isOwner(existing().ownerId) || isAdmin()) && (
+          isAdmin() ||
+          (
+            existing().status != 'checked_out' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTime', 'workMinutes', 'status', 'notes', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(logId) && isVerified() && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /workspace_meta/{userId} {
+      allow get: if isValidId(userId) && isVerified() && (userId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidWorkspaceMeta(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidWorkspaceMeta(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (userId == request.auth.uid || isAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'standardShiftStart', 'standardShiftEnd', 'lateGraceMinutes', 'confidenceThreshold', 'demoSeeded', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list: if false;
+      allow write: if false;
+    }
+  }
+}

@@ -1,0 +1,446 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'shreyashchandar@gmail.com'
+      );
+    }
+
+    function isOwner(ownerId) {
+      return isVerified() && request.auth.uid == ownerId;
+    }
+
+    function isValidDepartment(dept) {
+      return dept in ['Engineering', 'Product', 'Operations', 'Design', 'People & HR', 'Finance'];
+    }
+
+    function isValidEmployee(data) {
+      return data.keys().hasAll([
+        'ownerId', 'employeeCode', 'fullName', 'email', 'department',
+        'jobTitle', 'shiftStart', 'shiftEnd', 'avatarUrl', 'faceDescriptor',
+        'status', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'employeeCode', 'fullName', 'email', 'department',
+        'jobTitle', 'shiftStart', 'shiftEnd', 'avatarUrl', 'faceDescriptor',
+        'status', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.employeeCode is string && data.employeeCode.size() >= 2 && data.employeeCode.size() <= 32 && data.employeeCode.matches('^[A-Z0-9\\-]+$') &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+      data.department is string && data.department.size() <= 40 && isValidDepartment(data.department) &&
+      data.jobTitle is string && data.jobTitle.size() >= 2 && data.jobTitle.size() <= 80 &&
+      data.shiftStart is string && data.shiftStart.size() == 5 && data.shiftStart.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+      data.shiftEnd is string && data.shiftEnd.size() == 5 && data.shiftEnd.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+      data.avatarUrl is string && data.avatarUrl.size() <= 24000 &&
+      data.faceDescriptor is list && data.faceDescriptor.size() == 128 && data.faceDescriptor[0] is number &&
+      data.status is string && data.status.size() <= 16 && data.status in ['active', 'inactive'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAttendanceLog(data) {
+      return data.keys().hasAll([
+        'ownerId', 'employeeId', 'employeeCode', 'employeeName', 'department',
+        'dateKey', 'monthKey', 'checkInTime', 'checkOutTime', 'workMinutes',
+        'status', 'verificationMethod', 'confidenceScore', 'notes',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'employeeId', 'employeeCode', 'employeeName', 'department',
+        'dateKey', 'monthKey', 'checkInTime', 'checkOutTime', 'workMinutes',
+        'status', 'verificationMethod', 'confidenceScore', 'notes',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      isValidId(data.employeeId) &&
+      data.employeeCode is string && data.employeeCode.size() >= 2 && data.employeeCode.size() <= 32 && data.employeeCode.matches('^[A-Z0-9\\-]+$') &&
+      data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 80 &&
+      data.department is string && data.department.size() <= 40 && isValidDepartment(data.department) &&
+      data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^\\d{4}-\\d{2}$') &&
+      data.checkInTime is string && data.checkInTime.size() <= 8 && data.checkInTime.matches('^(([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?)?$') &&
+      data.checkOutTime is string && data.checkOutTime.size() <= 8 && data.checkOutTime.matches('^(([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?)?$') &&
+      data.workMinutes is number && data.workMinutes >= 0 && data.workMinutes <= 1440 &&
+      data.status is string && data.status.size() <= 20 && data.status in ['on_time', 'late', 'half_day', 'absent', 'checked_out'] &&
+      data.verificationMethod is string && data.verificationMethod.size() <= 20 && data.verificationMethod in ['webcam_face', 'photo_face', 'manual_admin'] &&
+      data.confidenceScore is number && data.confidenceScore >= 0 && data.confidenceScore <= 100 &&
+      data.notes is string && data.notes.size() <= 200 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceMeta(data) {
+      return data.keys().hasAll([
+        'ownerId', 'companyName', 'standardShiftStart', 'standardShiftEnd',
+        'lateGraceMinutes', 'confidenceThreshold', 'demoSeeded',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'companyName', 'standardShiftStart', 'standardShiftEnd',
+        'lateGraceMinutes', 'confidenceThreshold', 'demoSeeded',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 80 &&
+      data.standardShiftStart is string && data.standardShiftStart.size() == 5 && data.standardShiftStart.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+      data.standardShiftEnd is string && data.standardShiftEnd.size() == 5 && data.standardShiftEnd.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+      data.lateGraceMinutes is number && data.lateGraceMinutes >= 0 && data.lateGraceMinutes <= 120 &&
+      data.confidenceThreshold is number && data.confidenceThreshold >= 40 && data.confidenceThreshold <= 99 &&
+      data.demoSeeded is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidKioskLink(data) {
+      return data.keys().hasAll([
+        'ownerId', 'label', 'companyName', 'active', 'shared', 'allowCheckIn',
+        'allowCheckOut', 'allowEnroll', 'confidenceThreshold', 'lateGraceMinutes',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'label', 'companyName', 'active', 'shared', 'allowCheckIn',
+        'allowCheckOut', 'allowEnroll', 'confidenceThreshold', 'lateGraceMinutes',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.label is string && data.label.size() >= 2 && data.label.size() <= 80 &&
+      data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 80 &&
+      data.active is bool &&
+      data.shared is bool &&
+      data.allowCheckIn is bool &&
+      data.allowCheckOut is bool &&
+      data.allowEnroll is bool &&
+      data.confidenceThreshold is number && data.confidenceThreshold >= 40 && data.confidenceThreshold <= 99 &&
+      data.lateGraceMinutes is number && data.lateGraceMinutes >= 0 && data.lateGraceMinutes <= 120 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidKioskProfile(data) {
+      return data.keys().hasAll([
+        'employeeId', 'employeeCode', 'fullName', 'department',
+        'shiftStart', 'shiftEnd', 'faceDescriptor', 'status', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'employeeId', 'employeeCode', 'fullName', 'department',
+        'shiftStart', 'shiftEnd', 'faceDescriptor', 'status', 'updatedAt'
+      ]) &&
+      isValidId(data.employeeId) &&
+      data.employeeCode is string && data.employeeCode.size() >= 2 && data.employeeCode.size() <= 32 && data.employeeCode.matches('^[A-Z0-9\\-]+$') &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+      data.department is string && data.department.size() <= 40 && isValidDepartment(data.department) &&
+      data.shiftStart is string && data.shiftStart.size() == 5 && data.shiftStart.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+      data.shiftEnd is string && data.shiftEnd.size() == 5 && data.shiftEnd.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+      data.faceDescriptor is list && data.faceDescriptor.size() == 128 && data.faceDescriptor[0] is number &&
+      data.status is string && data.status.size() <= 16 && data.status in ['active', 'inactive'] &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidKioskPunch(data) {
+      return data.keys().hasAll([
+        'employeeId', 'employeeCode', 'employeeName', 'department',
+        'dateKey', 'monthKey', 'action', 'punchTime',
+        'confidenceScore', 'verificationMethod', 'deviceLabel',
+        'notes', 'synced', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'employeeId', 'employeeCode', 'employeeName', 'department',
+        'dateKey', 'monthKey', 'action', 'punchTime',
+        'confidenceScore', 'verificationMethod', 'deviceLabel',
+        'notes', 'synced', 'createdAt'
+      ]) &&
+      isValidId(data.employeeId) &&
+      data.employeeCode is string && data.employeeCode.size() >= 2 && data.employeeCode.size() <= 32 && data.employeeCode.matches('^[A-Z0-9\\-]+$') &&
+      data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 80 &&
+      data.department is string && data.department.size() <= 40 && isValidDepartment(data.department) &&
+      data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.monthKey is string && data.monthKey.size() == 7 && data.monthKey.matches('^\\d{4}-\\d{2}$') &&
+      data.action is string && data.action.size() <= 16 && data.action in ['check_in', 'check_out'] &&
+      data.punchTime is string && data.punchTime.size() <= 8 && data.punchTime.matches('^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$') &&
+      data.confidenceScore is number && data.confidenceScore >= 40 && data.confidenceScore <= 100 &&
+      data.verificationMethod is string && data.verificationMethod.size() <= 20 && data.verificationMethod in ['webcam_face', 'photo_face'] &&
+      data.deviceLabel is string && data.deviceLabel.size() <= 80 &&
+      data.notes is string && data.notes.size() <= 200 &&
+      data.synced is bool &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidKioskEnrollment(data) {
+      return data.keys().hasAll([
+        'employeeId', 'employeeCode', 'fullName', 'email', 'department',
+        'jobTitle', 'shiftStart', 'shiftEnd', 'avatarUrl', 'faceDescriptor',
+        'deviceLabel', 'synced', 'createdAt'
+      ]) &&
+      data.keys().hasOnly([
+        'employeeId', 'employeeCode', 'fullName', 'email', 'department',
+        'jobTitle', 'shiftStart', 'shiftEnd', 'avatarUrl', 'faceDescriptor',
+        'deviceLabel', 'synced', 'createdAt'
+      ]) &&
+      isValidId(data.employeeId) &&
+      data.employeeCode is string && data.employeeCode.size() >= 2 && data.employeeCode.size() <= 32 && data.employeeCode.matches('^[A-Z0-9\\-]+$') &&
+      data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+      data.email is string && data.email.size() >= 5 && data.email.size() <= 120 &&
+      data.department is string && data.department.size() <= 40 && isValidDepartment(data.department) &&
+      data.jobTitle is string && data.jobTitle.size() >= 2 && data.jobTitle.size() <= 80 &&
+      data.shiftStart is string && data.shiftStart.size() == 5 && data.shiftStart.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+      data.shiftEnd is string && data.shiftEnd.size() == 5 && data.shiftEnd.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+      data.avatarUrl is string && data.avatarUrl.size() <= 24000 &&
+      data.faceDescriptor is list && data.faceDescriptor.size() == 128 && data.faceDescriptor[0] is number &&
+      data.deviceLabel is string && data.deviceLabel.size() <= 80 &&
+      data.synced is bool &&
+      data.createdAt is timestamp;
+    }
+
+    // 3. Collections
+    match /employees/{employeeId} {
+      allow get: if isValidId(employeeId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(employeeId) &&
+        isValidEmployee(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(employeeId) &&
+        isValidEmployee(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isOwner(existing().ownerId) || isAdmin()) && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['employeeCode', 'fullName', 'email', 'department', 'jobTitle', 'shiftStart', 'shiftEnd', 'avatarUrl', 'faceDescriptor', 'status', 'updatedAt'])
+        );
+
+      allow delete: if isValidId(employeeId) && isVerified() && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /attendance_logs/{logId} {
+      allow get: if isValidId(logId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(logId) &&
+        isValidAttendanceLog(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/employees/$(incoming().employeeId)) &&
+        get(/databases/$(database)/documents/employees/$(incoming().employeeId)).data.ownerId == request.auth.uid;
+
+      allow update: if isVerified() &&
+        isValidId(logId) &&
+        isValidAttendanceLog(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().employeeId == existing().employeeId &&
+        incoming().dateKey == existing().dateKey &&
+        incoming().monthKey == existing().monthKey &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isOwner(existing().ownerId) || isAdmin()) && (
+          isAdmin() ||
+          (
+            existing().status != 'checked_out' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTime', 'workMinutes', 'status', 'notes', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(logId) && isVerified() && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /workspace_meta/{userId} {
+      allow get: if isValidId(userId) && isVerified() && (userId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        userId == request.auth.uid &&
+        isValidWorkspaceMeta(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidWorkspaceMeta(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (userId == request.auth.uid || isAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'standardShiftStart', 'standardShiftEnd', 'lateGraceMinutes', 'confidenceThreshold', 'demoSeeded', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isAdmin();
+      allow list: if false;
+      allow write: if false;
+    }
+
+    // 4. Shareable Attendance Links (Split Non-PII Kiosk Access)
+    match /kiosk_links/{linkToken} {
+      // Capability-token get: only callers holding the 24+ char token can read active AND shared link config
+      allow get: if isValidId(linkToken) && linkToken.size() >= 24 && (
+        (existing().active == true && existing().shared == true) ||
+        (isVerified() && (existing().ownerId == request.auth.uid || isAdmin()))
+      );
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+
+      allow create: if isVerified() &&
+        isValidId(linkToken) &&
+        linkToken.size() >= 24 &&
+        isValidKioskLink(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(linkToken) &&
+        linkToken.size() >= 24 &&
+        isValidKioskLink(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (isOwner(existing().ownerId) || isAdmin()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['label', 'companyName', 'active', 'shared', 'allowCheckIn', 'allowCheckOut', 'allowEnroll', 'confidenceThreshold', 'lateGraceMinutes', 'updatedAt']);
+
+      allow delete: if isValidId(linkToken) && isVerified() && (isOwner(existing().ownerId) || isAdmin());
+
+      // Non-PII facial matching profiles (no email, jobTitle, or private records)
+      match /profiles/{employeeId} {
+        allow get: if isValidId(employeeId) &&
+          linkToken.size() >= 24 &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.active == true &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.shared == true;
+        allow list: if linkToken.size() >= 24 && (
+          (
+            get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.active == true &&
+            get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.shared == true
+          ) ||
+          (isVerified() && get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.ownerId == request.auth.uid)
+        );
+
+        allow create: if isValidId(employeeId) &&
+          linkToken.size() >= 24 &&
+          isValidKioskProfile(incoming()) &&
+          incoming().updatedAt == request.time && (
+            (isVerified() && get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.ownerId == request.auth.uid) ||
+            (
+              incoming().status == 'active' &&
+              !exists(/databases/$(database)/documents/kiosk_links/$(linkToken)/profiles/$(employeeId)) &&
+              get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.active == true &&
+              get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.shared == true &&
+              get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.allowEnroll == true
+            )
+          );
+
+        allow update: if isVerified() &&
+          isValidId(employeeId) &&
+          isValidKioskProfile(incoming()) &&
+          incoming().updatedAt == request.time &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.ownerId == request.auth.uid;
+
+        allow delete: if isVerified() &&
+          isValidId(employeeId) &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.ownerId == request.auth.uid;
+      }
+
+      // Face verification punches submitted by remote phones/laptops
+      match /punches/{punchId} {
+        allow get: if isValidId(punchId) && linkToken.size() >= 24 && (
+          (
+            get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.active == true &&
+            get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.shared == true
+          ) ||
+          (isVerified() && get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.ownerId == request.auth.uid)
+        );
+        allow list: if isVerified() &&
+          linkToken.size() >= 24 &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(punchId) &&
+          linkToken.size() >= 24 &&
+          isValidKioskPunch(incoming()) &&
+          incoming().synced == false &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.active == true &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.shared == true &&
+          exists(/databases/$(database)/documents/kiosk_links/$(linkToken)/profiles/$(incoming().employeeId));
+
+        allow update: if isVerified() &&
+          isValidId(punchId) &&
+          isValidKioskPunch(incoming()) &&
+          incoming().employeeId == existing().employeeId &&
+          incoming().dateKey == existing().dateKey &&
+          incoming().createdAt == existing().createdAt &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.ownerId == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['synced']);
+
+        allow delete: if isVerified() &&
+          isValidId(punchId) &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.ownerId == request.auth.uid;
+      }
+
+      // Write-only employee enrollment submissions (remote devices cannot read anyone's PII)
+      match /enrollments/{enrollmentId} {
+        allow get, list: if isVerified() &&
+          linkToken.size() >= 24 &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(enrollmentId) &&
+          linkToken.size() >= 24 &&
+          isValidKioskEnrollment(incoming()) &&
+          incoming().synced == false &&
+          incoming().createdAt == request.time &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.active == true &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.shared == true &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.allowEnroll == true;
+
+        allow update: if isVerified() &&
+          isValidId(enrollmentId) &&
+          isValidKioskEnrollment(incoming()) &&
+          incoming().employeeId == existing().employeeId &&
+          incoming().createdAt == existing().createdAt &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.ownerId == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['synced']);
+
+        allow delete: if isVerified() &&
+          isValidId(enrollmentId) &&
+          get(/databases/$(database)/documents/kiosk_links/$(linkToken)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

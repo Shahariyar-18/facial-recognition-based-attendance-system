@@ -1,0 +1,6 @@
+{
+  "name": "Meridian Attend",
+  "description": "Facial recognition employee attendance tracking system with real-time dashboard analytics, automated monthly reports, and Excel/CSV export.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

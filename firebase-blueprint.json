@@ -1,0 +1,636 @@
+{
+  "entities": {
+    "Employee": {
+      "title": "Employee",
+      "description": "Enrolled employee profile with shift schedule and 128-D facial biometric descriptor.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the workspace administrator who owns this record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeCode": {
+          "type": "string",
+          "description": "Unique employee badge code (e.g. EMP-1042).",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Employee full name.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "description": "Corporate email address.",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "description": "Department assignment.",
+          "enum": ["Engineering", "Product", "Operations", "Design", "People & HR", "Finance"],
+          "maxLength": 40
+        },
+        "jobTitle": {
+          "type": "string",
+          "description": "Role or job title.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "shiftStart": {
+          "type": "string",
+          "description": "Scheduled shift start in HH:MM 24h format.",
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "shiftEnd": {
+          "type": "string",
+          "description": "Scheduled shift end in HH:MM 24h format.",
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "Portrait image path or compact thumbnail data URL.",
+          "maxLength": 24000
+        },
+        "faceDescriptor": {
+          "type": "array",
+          "description": "128-dimensional facial embedding vector for biometric matching."
+        },
+        "status": {
+          "type": "string",
+          "description": "Employment status.",
+          "enum": ["active", "inactive"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when employee was enrolled."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "employeeCode",
+        "fullName",
+        "email",
+        "department",
+        "jobTitle",
+        "shiftStart",
+        "shiftEnd",
+        "avatarUrl",
+        "faceDescriptor",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceLog": {
+      "title": "AttendanceLog",
+      "description": "Daily facial recognition check-in and check-out event record for an employee.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the workspace administrator.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeId": {
+          "type": "string",
+          "description": "Document ID of the employee in /employees.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeCode": {
+          "type": "string",
+          "description": "Employee badge code snapshot.",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "description": "Employee name snapshot.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "department": {
+          "type": "string",
+          "description": "Employee department snapshot.",
+          "enum": ["Engineering", "Product", "Operations", "Design", "People & HR", "Finance"],
+          "maxLength": 40
+        },
+        "dateKey": {
+          "type": "string",
+          "description": "Calendar date in YYYY-MM-DD.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Calendar month in YYYY-MM.",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "checkInTime": {
+          "type": "string",
+          "description": "Clock-in time in HH:MM:SS.",
+          "maxLength": 8,
+          "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?)?$"
+        },
+        "checkOutTime": {
+          "type": "string",
+          "description": "Clock-out time in HH:MM:SS or empty string if still active.",
+          "maxLength": 8,
+          "pattern": "^(([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?)?$"
+        },
+        "workMinutes": {
+          "type": "number",
+          "description": "Total worked minutes between check-in and check-out."
+        },
+        "status": {
+          "type": "string",
+          "description": "Attendance classification for the shift.",
+          "enum": ["on_time", "late", "half_day", "absent", "checked_out"],
+          "maxLength": 20
+        },
+        "verificationMethod": {
+          "type": "string",
+          "description": "How identity was verified.",
+          "enum": ["webcam_face", "photo_face", "manual_admin"],
+          "maxLength": 20
+        },
+        "confidenceScore": {
+          "type": "number",
+          "description": "Biometric match confidence score (0-100)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional note or audit reason.",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of record creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "employeeId",
+        "employeeCode",
+        "employeeName",
+        "department",
+        "dateKey",
+        "monthKey",
+        "checkInTime",
+        "checkOutTime",
+        "workMinutes",
+        "status",
+        "verificationMethod",
+        "confidenceScore",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceMeta": {
+      "title": "WorkspaceMeta",
+      "description": "Attendance policy settings and workspace initialization state.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the workspace owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "companyName": {
+          "type": "string",
+          "description": "Organization display name.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "standardShiftStart": {
+          "type": "string",
+          "description": "Default shift start HH:MM.",
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "standardShiftEnd": {
+          "type": "string",
+          "description": "Default shift end HH:MM.",
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "lateGraceMinutes": {
+          "type": "number",
+          "description": "Grace window in minutes before marking late."
+        },
+        "confidenceThreshold": {
+          "type": "number",
+          "description": "Minimum facial match confidence percentage (40-99)."
+        },
+        "demoSeeded": {
+          "type": "boolean",
+          "description": "Whether initial sample workforce and monthly history were loaded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "companyName",
+        "standardShiftStart",
+        "standardShiftEnd",
+        "lateGraceMinutes",
+        "confidenceThreshold",
+        "demoSeeded",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Trusted administrator lookup document.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "maxLength": 16
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        }
+      },
+      "required": ["role", "email"]
+    },
+    "KioskLink": {
+      "title": "KioskLink",
+      "description": "Shareable attendance verification link configuration for external phones and laptops.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "shared": {
+          "type": "boolean",
+          "description": "Whether the attendance link has been explicitly shared with external devices."
+        },
+        "allowCheckIn": {
+          "type": "boolean"
+        },
+        "allowCheckOut": {
+          "type": "boolean"
+        },
+        "allowEnroll": {
+          "type": "boolean",
+          "description": "Whether new employees can enroll their face via this shared attendance link."
+        },
+        "confidenceThreshold": {
+          "type": "number"
+        },
+        "lateGraceMinutes": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "label",
+        "companyName",
+        "active",
+        "shared",
+        "allowCheckIn",
+        "allowCheckOut",
+        "allowEnroll",
+        "confidenceThreshold",
+        "lateGraceMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KioskProfile": {
+      "title": "KioskProfile",
+      "description": "Public non-PII facial matching profile scoped to an attendance link.",
+      "type": "object",
+      "properties": {
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "department": {
+          "type": "string",
+          "enum": ["Engineering", "Product", "Operations", "Design", "People & HR", "Finance"],
+          "maxLength": 40
+        },
+        "shiftStart": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "shiftEnd": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "faceDescriptor": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"],
+          "maxLength": 16
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "employeeId",
+        "employeeCode",
+        "fullName",
+        "department",
+        "shiftStart",
+        "shiftEnd",
+        "faceDescriptor",
+        "status",
+        "updatedAt"
+      ]
+    },
+    "KioskPunch": {
+      "title": "KioskPunch",
+      "description": "Remote facial attendance punch submitted from an authorized attendance link device.",
+      "type": "object",
+      "properties": {
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "employeeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "department": {
+          "type": "string",
+          "enum": ["Engineering", "Product", "Operations", "Design", "People & HR", "Finance"],
+          "maxLength": 40
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$"
+        },
+        "action": {
+          "type": "string",
+          "enum": ["check_in", "check_out"],
+          "maxLength": 16
+        },
+        "punchTime": {
+          "type": "string",
+          "maxLength": 8,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d(:[0-5]\\d)?$"
+        },
+        "confidenceScore": {
+          "type": "number"
+        },
+        "verificationMethod": {
+          "type": "string",
+          "enum": ["webcam_face", "photo_face"],
+          "maxLength": 20
+        },
+        "deviceLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "synced": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "employeeId",
+        "employeeCode",
+        "employeeName",
+        "department",
+        "dateKey",
+        "monthKey",
+        "action",
+        "punchTime",
+        "confidenceScore",
+        "verificationMethod",
+        "deviceLabel",
+        "notes",
+        "synced",
+        "createdAt"
+      ]
+    },
+    "KioskEnrollment": {
+      "title": "KioskEnrollment",
+      "description": "Write-only employee enrollment submission created through an authorized shared attendance link.",
+      "type": "object",
+      "properties": {
+        "employeeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "employeeCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "department": {
+          "type": "string",
+          "enum": ["Engineering", "Product", "Operations", "Design", "People & HR", "Finance"],
+          "maxLength": 40
+        },
+        "jobTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "shiftStart": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "shiftEnd": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 24000
+        },
+        "faceDescriptor": {
+          "type": "array"
+        },
+        "deviceLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "synced": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "employeeId",
+        "employeeCode",
+        "fullName",
+        "email",
+        "department",
+        "jobTitle",
+        "shiftStart",
+        "shiftEnd",
+        "avatarUrl",
+        "faceDescriptor",
+        "deviceLabel",
+        "synced",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Enrolled employee profiles and 128-D facial recognition descriptors."
+    },
+    "/attendance_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AttendanceLog" },
+      "description": "Daily facial recognition check-in and check-out logs."
+    },
+    "/workspace_meta/{userId}": {
+      "schema": { "$ref": "#/entities/WorkspaceMeta" },
+      "description": "Attendance policy configuration and demo initialization flag per workspace."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Server-managed administrator role records."
+    },
+    "/kiosk_links/{linkToken}": {
+      "schema": { "$ref": "#/entities/KioskLink" },
+      "description": "Shareable attendance link configurations for external phones and laptops."
+    },
+    "/kiosk_links/{linkToken}/profiles/{employeeId}": {
+      "schema": { "$ref": "#/entities/KioskProfile" },
+      "description": "Non-PII facial matching profiles synced for an attendance link."
+    },
+    "/kiosk_links/{linkToken}/punches/{punchId}": {
+      "schema": { "$ref": "#/entities/KioskPunch" },
+      "description": "Remote face verification punches submitted via attendance links."
+    },
+    "/kiosk_links/{linkToken}/enrollments/{enrollmentId}": {
+      "schema": { "$ref": "#/entities/KioskEnrollment" },
+      "description": "Write-only remote employee enrollment submissions awaiting promotion to /employees."
+    }
+  }
+}
